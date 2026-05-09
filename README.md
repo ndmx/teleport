@@ -2,7 +2,7 @@
 
 A native macOS SwiftUI app for simulating iPhone GPS locations over USB.
 
-The original Python prototype has been moved to `LegacyPython/` for reference. The active app is now the Swift package in `Teleport/` with a small Objective-C bridge to Apple's private `MobileDevice.framework`.
+The active app is the Swift package in `Teleport/` with a small Objective-C bridge to Apple's private `MobileDevice.framework`.
 
 ## What It Does
 
@@ -57,6 +57,7 @@ Teleport/
 │   ├── MapPinPicker.swift
 │   └── PresetView.swift
 └── Models/
+    ├── AppLogStore.swift
     └── LocationPreset.swift
 
 PrivateMobileDeviceBridge/
@@ -70,11 +71,15 @@ The Swift app calls into `PrivateMobileDeviceBridge`, which handles private fram
 - Xcode's `DTXConnectionServices.framework` opens the DTX channel
 - The app sends `simulateLocationWithLatitude:longitude:` or `stopLocationSimulation`
 
-If DVT is unavailable, it falls back to the older lockdown developer service:
+If DVT is unavailable, it tries Xcode's DTDeviceKit helper:
 
 - `com.apple.dt.simulatelocation`
-- command `0` plus latitude/longitude strings to set
-- command `1` to clear
+- `DTDKSimulateLocation`
+- `DTDKStopSimulatingLocation`
+
+Status logs are persisted at:
+
+`~/Library/Application Support/Teleport/Teleport.log`
 
 ## Notes
 
@@ -82,9 +87,9 @@ This uses private Apple frameworks, the same family of APIs used by Xcode. It is
 
 ## Troubleshooting
 
-`kAMDInvalidServiceError (0xE8000022)` means the iPhone refused one of the developer services Teleport tried to start. Usually that means the iPhone is locked, has not trusted this Mac, Developer Mode is off, or the phone needs to be restarted after enabling Developer Mode.
+`kAMDInvalidServiceError (0xE8000022)` means the iPhone refused one of the developer services Teleport tried to start. Teleport now includes a CoreDevice preflight report in this error, including Xcode version, selected developer directory, device model/iOS, Developer Mode status, and DDI preparation status.
 
-Teleport asks Xcode CoreDevice to prepare Developer Disk Image services before setting or clearing location. If service startup still fails, open Xcode once with the phone connected and wait for device preparation to finish.
+Teleport asks Xcode CoreDevice to prepare Developer Disk Image services before setting or clearing location. If Developer Mode and DDI preparation both show as OK but service startup still fails, the connected iOS/Xcode pair likely requires the newer CoreDevice service-socket path rather than MobileDevice service startup.
 
 If this happens:
 

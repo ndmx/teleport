@@ -187,69 +187,6 @@ static int LSOpenServiceSocket(NSString *serviceName, int *serviceSocket, char *
     return 0;
 }
 
-static bool LSWriteAll(int fd, const void *bytes, size_t length) {
-    const uint8_t *cursor = bytes;
-    size_t remaining = length;
-    while (remaining > 0) {
-        ssize_t written = write(fd, cursor, remaining);
-        if (written <= 0) {
-            return false;
-        }
-        cursor += written;
-        remaining -= (size_t)written;
-    }
-    return true;
-}
-
-static bool LSWriteUInt32BE(int fd, uint32_t value) {
-    uint32_t bigEndian = htonl(value);
-    return LSWriteAll(fd, &bigEndian, sizeof(bigEndian));
-}
-
-static bool LSWriteStringWithLength(int fd, NSString *string) {
-    NSData *data = [string dataUsingEncoding:NSUTF8StringEncoding];
-    if (data == nil || !LSWriteUInt32BE(fd, (uint32_t)[data length])) {
-        return false;
-    }
-    return LSWriteAll(fd, [data bytes], [data length]);
-}
-
-static int LSSetViaDirectService(double latitude, double longitude, char **errorMessage) {
-    int fd = -1;
-    int result = LSOpenServiceSocket(@"com.apple.dt.simulatelocation", &fd, errorMessage);
-    if (result != 0) {
-        return result;
-    }
-
-    NSString *lat = [NSString stringWithFormat:@"%.8f", latitude];
-    NSString *lon = [NSString stringWithFormat:@"%.8f", longitude];
-    bool ok = LSWriteUInt32BE(fd, 0) && LSWriteStringWithLength(fd, lat) && LSWriteStringWithLength(fd, lon);
-    close(fd);
-
-    if (!ok) {
-        LSSetError(errorMessage, @"Failed to write location payload to com.apple.dt.simulatelocation.");
-        return -1;
-    }
-    return 0;
-}
-
-static int LSClearViaDirectService(char **errorMessage) {
-    int fd = -1;
-    int result = LSOpenServiceSocket(@"com.apple.dt.simulatelocation", &fd, errorMessage);
-    if (result != 0) {
-        return result;
-    }
-
-    bool ok = LSWriteUInt32BE(fd, 1);
-    close(fd);
-
-    if (!ok) {
-        LSSetError(errorMessage, @"Failed to write reset payload to com.apple.dt.simulatelocation.");
-        return -1;
-    }
-    return 0;
-}
-
 static BOOL LSLoadDTXConnectionServices(void) {
     if (NSClassFromString(@"DTXConnection") != Nil) {
         return YES;
@@ -471,15 +408,9 @@ int LSSetSimulatedLocation(double latitude, double longitude, char **errorMessag
     }
 
     NSString *dtDeviceKitError = LSTakeError(errorMessage) ?: @"DTDeviceKit location simulation failed.";
-    result = LSSetViaDirectService(latitude, longitude, errorMessage);
-    if (result == 0) {
-        return 0;
-    }
-
-    NSString *fallbackError = LSTakeError(errorMessage) ?: @"Legacy simulatelocation service failed.";
     LSSetError(
         errorMessage,
-        [NSString stringWithFormat:@"DVT path failed: %@\n\nDTDeviceKit path failed: %@\n\nLegacy fallback failed: %@", dvtError, dtDeviceKitError, fallbackError]
+        [NSString stringWithFormat:@"DVT path failed: %@\n\nDTDeviceKit path failed: %@", dvtError, dtDeviceKitError]
     );
     return result;
 }
@@ -497,15 +428,9 @@ int LSClearSimulatedLocation(char **errorMessage) {
     }
 
     NSString *dtDeviceKitError = LSTakeError(errorMessage) ?: @"DTDeviceKit location reset failed.";
-    result = LSClearViaDirectService(errorMessage);
-    if (result == 0) {
-        return 0;
-    }
-
-    NSString *fallbackError = LSTakeError(errorMessage) ?: @"Legacy simulatelocation reset failed.";
     LSSetError(
         errorMessage,
-        [NSString stringWithFormat:@"DVT path failed: %@\n\nDTDeviceKit path failed: %@\n\nLegacy fallback failed: %@", dvtError, dtDeviceKitError, fallbackError]
+        [NSString stringWithFormat:@"DVT path failed: %@\n\nDTDeviceKit path failed: %@", dvtError, dtDeviceKitError]
     );
     return result;
 }

@@ -4,7 +4,7 @@ import PrivateMobileDeviceBridge
 enum LocationServiceError: LocalizedError {
     case invalidLatitude
     case invalidLongitude
-    case device(String)
+    case device(String, diagnostics: String?)
 
     var errorDescription: String? {
         switch self {
@@ -12,24 +12,25 @@ enum LocationServiceError: LocalizedError {
             return "Latitude must be between -90 and 90."
         case .invalidLongitude:
             return "Longitude must be between -180 and 180."
-        case .device(let message):
+        case .device(let message, let diagnostics):
+            let diagnosticBlock = diagnostics.map { "\n\n\($0)" } ?? ""
             if message.contains("kAMDInvalidServiceError") || message.contains("0xe8000022") || message.contains("InvalidService") {
                 return """
                 The iPhone refused the developer location service.
 
-                Make sure the iPhone is unlocked, trusted, and has Developer Mode enabled at Settings > Privacy & Security > Developer Mode. If it was just enabled, restart the iPhone and reconnect USB.
+                Teleport could connect to the phone, but iOS did not allow either developer location service to start. Check the preflight below: if Developer Mode and DDI preparation are both OK, this iOS/Xcode pair likely requires the newer CoreDevice service-socket path instead of the older MobileDevice service start path.
 
-                \(message)
+                \(message)\(diagnosticBlock)
                 """
             }
             if message.localizedCaseInsensitiveContains("Developer") {
                 return """
                 Developer Mode is required. On the iPhone, open Settings > Privacy & Security > Developer Mode, enable it, restart, and reconnect USB.
 
-                \(message)
+                \(message)\(diagnosticBlock)
                 """
             }
-            return message
+            return "\(message)\(diagnosticBlock)"
         }
     }
 }
@@ -41,25 +42,31 @@ struct LocationService {
         guard (-90...90).contains(latitude) else { throw LocationServiceError.invalidLatitude }
         guard (-180...180).contains(longitude) else { throw LocationServiceError.invalidLongitude }
 
-        try await coreDevice.prepareDeveloperDiskImage(for: deviceIdentifier)
+        let preflight = await coreDevice.preflight(for: deviceIdentifier)
 
         try await Task.detached {
             var error: UnsafeMutablePointer<CChar>?
             let result = LSSetSimulatedLocation(latitude, longitude, &error)
             guard result == 0 else {
-                throw LocationServiceError.device(MobileDeviceService.consume(error) ?? "Location simulation failed.")
+                throw LocationServiceError.device(
+                    MobileDeviceService.consume(error) ?? "Location simulation failed.",
+                    diagnostics: preflight.report
+                )
             }
         }.value
     }
 
     func clear(deviceIdentifier: String?) async throws {
-        try await coreDevice.prepareDeveloperDiskImage(for: deviceIdentifier)
+        let preflight = await coreDevice.preflight(for: deviceIdentifier)
 
         try await Task.detached {
             var error: UnsafeMutablePointer<CChar>?
             let result = LSClearSimulatedLocation(&error)
             guard result == 0 else {
-                throw LocationServiceError.device(MobileDeviceService.consume(error) ?? "Resetting location failed.")
+                throw LocationServiceError.device(
+                    MobileDeviceService.consume(error) ?? "Resetting location failed.",
+                    diagnostics: preflight.report
+                )
             }
         }.value
     }
