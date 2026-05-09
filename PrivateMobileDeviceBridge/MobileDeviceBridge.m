@@ -45,7 +45,6 @@ extern int AMDeviceStartSession(AMDeviceRef device);
 extern int AMDeviceStopSession(AMDeviceRef device);
 extern CFTypeRef AMDeviceCopyValue(AMDeviceRef device, CFStringRef domain, CFStringRef key);
 extern CFStringRef AMDeviceCopyDeviceIdentifier(AMDeviceRef device);
-extern CFTypeRef AMDeviceCopyDeveloperModeStatus(AMDeviceRef device);
 extern int AMDeviceSecureStartService(AMDeviceRef device, CFStringRef serviceName, CFDictionaryRef options, int *socket);
 
 static AMDeviceRef gCurrentDevice = NULL;
@@ -80,10 +79,7 @@ static NSString *LSCopyDeviceString(AMDeviceRef device, CFStringRef key) {
 }
 
 static bool LSCopyDeveloperMode(AMDeviceRef device) {
-    CFTypeRef value = AMDeviceCopyDeveloperModeStatus(device);
-    if (value == NULL) {
-        value = AMDeviceCopyValue(device, NULL, CFSTR("DeveloperModeStatus"));
-    }
+    CFTypeRef value = AMDeviceCopyValue(device, NULL, CFSTR("DeveloperModeStatus"));
     if (value == NULL) {
         return false;
     }
