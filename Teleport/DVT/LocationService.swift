@@ -13,8 +13,21 @@ enum LocationServiceError: LocalizedError {
         case .invalidLongitude:
             return "Longitude must be between -180 and 180."
         case .device(let message):
-            if message.contains("InvalidService") || message.contains("Developer") {
-                return "Developer Mode is required. On the iPhone, open Settings > Privacy & Security > Developer Mode, enable it, then restart."
+            if message.contains("kAMDInvalidServiceError") || message.contains("0xe8000022") || message.contains("InvalidService") {
+                return """
+                The iPhone refused the developer location service.
+
+                Make sure the iPhone is unlocked, trusted, and has Developer Mode enabled at Settings > Privacy & Security > Developer Mode. If it was just enabled, restart the iPhone and reconnect USB.
+
+                \(message)
+                """
+            }
+            if message.localizedCaseInsensitiveContains("Developer") {
+                return """
+                Developer Mode is required. On the iPhone, open Settings > Privacy & Security > Developer Mode, enable it, restart, and reconnect USB.
+
+                \(message)
+                """
             }
             return message
         }

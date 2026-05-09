@@ -77,3 +77,15 @@ If DVT is unavailable, it falls back to the older lockdown developer service:
 ## Notes
 
 This uses private Apple frameworks, the same family of APIs used by Xcode. It is intended as a local developer tool, not something to ship through the Mac App Store.
+
+## Troubleshooting
+
+`kAMDInvalidServiceError (0xE8000022)` means the iPhone refused one of the developer services Teleport tried to start. Usually that means the iPhone is locked, has not trusted this Mac, Developer Mode is off, or the phone needs to be restarted after enabling Developer Mode.
+
+If this happens:
+
+1. Unlock the iPhone.
+2. Reconnect USB and tap Trust if prompted.
+3. Confirm Developer Mode is enabled at `Settings > Privacy & Security > Developer Mode`.
+4. Restart the iPhone if Developer Mode was recently changed.
+5. Open Xcode once with the phone connected if developer services still refuse to start.

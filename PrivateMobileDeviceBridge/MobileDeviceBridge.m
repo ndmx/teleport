@@ -46,6 +46,7 @@ extern int AMDeviceStopSession(AMDeviceRef device);
 extern CFTypeRef AMDeviceCopyValue(AMDeviceRef device, CFStringRef domain, CFStringRef key);
 extern CFStringRef AMDeviceCopyDeviceIdentifier(AMDeviceRef device);
 extern int AMDeviceSecureStartService(AMDeviceRef device, CFStringRef serviceName, CFDictionaryRef options, int *socket);
+extern const char *AMDErrorString(int errorCode);
 
 static AMDeviceRef gCurrentDevice = NULL;
 static AMDeviceNotificationRef gNotification = NULL;
@@ -56,6 +57,22 @@ static void LSSetError(char **errorMessage, NSString *message) {
     }
     const char *utf8 = [message UTF8String];
     *errorMessage = utf8 == NULL ? NULL : strdup(utf8);
+}
+
+static NSString *LSDescribeAMDError(int result) {
+    const char *errorName = AMDErrorString(result);
+    NSString *name = errorName == NULL ? @"UnknownMobileDeviceError" : [NSString stringWithUTF8String:errorName];
+    return [NSString stringWithFormat:@"%@ (0x%08x, %d)", name, (uint32_t)result, result];
+}
+
+static NSString *LSTakeError(char **errorMessage) {
+    if (errorMessage == NULL || *errorMessage == NULL) {
+        return nil;
+    }
+    NSString *message = [NSString stringWithUTF8String:*errorMessage] ?: @"Unknown error";
+    LSFreeCString(*errorMessage);
+    *errorMessage = NULL;
+    return message;
 }
 
 static char *LSCopyNSString(NSString *string) {
@@ -117,7 +134,7 @@ static int LSPrepareDevice(AMDeviceRef device, char **errorMessage) {
 
     int result = AMDeviceConnect(device);
     if (result != 0) {
-        LSSetError(errorMessage, [NSString stringWithFormat:@"AMDeviceConnect failed: %d", result]);
+        LSSetError(errorMessage, [NSString stringWithFormat:@"AMDeviceConnect failed: %@", LSDescribeAMDError(result)]);
         return result;
     }
 
@@ -130,14 +147,14 @@ static int LSPrepareDevice(AMDeviceRef device, char **errorMessage) {
     result = AMDeviceValidatePairing(device);
     if (result != 0) {
         AMDeviceDisconnect(device);
-        LSSetError(errorMessage, [NSString stringWithFormat:@"Pairing validation failed: %d", result]);
+        LSSetError(errorMessage, [NSString stringWithFormat:@"Pairing validation failed: %@", LSDescribeAMDError(result)]);
         return result;
     }
 
     result = AMDeviceStartSession(device);
     if (result != 0) {
         AMDeviceDisconnect(device);
-        LSSetError(errorMessage, [NSString stringWithFormat:@"AMDeviceStartSession failed: %d", result]);
+        LSSetError(errorMessage, [NSString stringWithFormat:@"AMDeviceStartSession failed: %@", LSDescribeAMDError(result)]);
         return result;
     }
 
@@ -156,7 +173,10 @@ static int LSOpenServiceSocket(NSString *serviceName, int *serviceSocket, char *
     AMDeviceDisconnect(gCurrentDevice);
 
     if (result != 0 || socketFD < 0) {
-        LSSetError(errorMessage, [NSString stringWithFormat:@"Could not start %@. Result: %d", serviceName, result]);
+        NSString *error = result == 0
+            ? @"MobileDevice returned no socket"
+            : LSDescribeAMDError(result);
+        LSSetError(errorMessage, [NSString stringWithFormat:@"Could not start %@: %@", serviceName, error]);
         return result == 0 ? -1 : result;
     }
 
@@ -330,11 +350,18 @@ int LSSetSimulatedLocation(double latitude, double longitude, char **errorMessag
         return 0;
     }
 
-    if (errorMessage != NULL && *errorMessage != NULL) {
-        LSFreeCString(*errorMessage);
-        *errorMessage = NULL;
+    NSString *dvtError = LSTakeError(errorMessage) ?: @"DVT location simulation failed.";
+    result = LSSetViaDirectService(latitude, longitude, errorMessage);
+    if (result == 0) {
+        return 0;
     }
-    return LSSetViaDirectService(latitude, longitude, errorMessage);
+
+    NSString *fallbackError = LSTakeError(errorMessage) ?: @"Legacy simulatelocation service failed.";
+    LSSetError(
+        errorMessage,
+        [NSString stringWithFormat:@"DVT path failed: %@\n\nLegacy fallback failed: %@", dvtError, fallbackError]
+    );
+    return result;
 }
 
 int LSClearSimulatedLocation(char **errorMessage) {
@@ -343,11 +370,18 @@ int LSClearSimulatedLocation(char **errorMessage) {
         return 0;
     }
 
-    if (errorMessage != NULL && *errorMessage != NULL) {
-        LSFreeCString(*errorMessage);
-        *errorMessage = NULL;
+    NSString *dvtError = LSTakeError(errorMessage) ?: @"DVT location reset failed.";
+    result = LSClearViaDirectService(errorMessage);
+    if (result == 0) {
+        return 0;
     }
-    return LSClearViaDirectService(errorMessage);
+
+    NSString *fallbackError = LSTakeError(errorMessage) ?: @"Legacy simulatelocation reset failed.";
+    LSSetError(
+        errorMessage,
+        [NSString stringWithFormat:@"DVT path failed: %@\n\nLegacy fallback failed: %@", dvtError, fallbackError]
+    );
+    return result;
 }
 
 void LSFreeDeviceInfo(LSDeviceInfo *device) {
