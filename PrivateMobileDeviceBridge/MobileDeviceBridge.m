@@ -36,6 +36,8 @@ typedef void (*AMDeviceNotificationCallback)(AMDeviceNotificationCallbackInfo *i
 - (void)sendMessageSync:(id)message replyHandler:(void (^)(id reply))replyHandler;
 @end
 
+typedef struct _AMDServiceConnection *AMDServiceConnectionRef;
+
 extern int AMDeviceNotificationSubscribe(AMDeviceNotificationCallback callback, unsigned int unused1, unsigned int unused2, void *context, AMDeviceNotificationRef *notification);
 extern int AMDeviceConnect(AMDeviceRef device);
 extern int AMDeviceDisconnect(AMDeviceRef device);
@@ -47,6 +49,7 @@ extern CFTypeRef AMDeviceCopyValue(AMDeviceRef device, CFStringRef domain, CFStr
 extern CFStringRef AMDeviceCopyDeviceIdentifier(AMDeviceRef device);
 extern int AMDeviceSecureStartService(AMDeviceRef device, CFStringRef serviceName, CFDictionaryRef options, int *socket);
 extern const char *AMDErrorString(int errorCode);
+extern void AMDServiceConnectionInvalidate(AMDServiceConnectionRef connection);
 
 static AMDeviceRef gCurrentDevice = NULL;
 static AMDeviceNotificationRef gNotification = NULL;
@@ -257,6 +260,101 @@ static BOOL LSLoadDTXConnectionServices(void) {
     return handle != NULL && NSClassFromString(@"DTXConnection") != Nil;
 }
 
+static BOOL LSLoadDTDeviceKitBase(void) {
+    NSString *path = @"/Applications/Xcode.app/Contents/SharedFrameworks/DTDeviceKitBase.framework/DTDeviceKitBase";
+    return dlopen([path fileSystemRepresentation], RTLD_NOW | RTLD_GLOBAL) != NULL;
+}
+
+typedef int (*DTDKStartServiceFn)(AMDeviceRef device, NSString *serviceIdentifier, AMDServiceConnectionRef *service);
+typedef BOOL (*DTDKSimulateLocationFn)(AMDServiceConnectionRef service, NSNumber *latitude, NSNumber *longitude, NSError **error);
+typedef BOOL (*DTDKStopSimulatingLocationFn)(AMDServiceConnectionRef service, NSError **error);
+
+static int LSOpenDTDKLocationService(AMDServiceConnectionRef *service, char **errorMessage) {
+    if (!LSLoadDTDeviceKitBase()) {
+        LSSetError(errorMessage, @"Xcode's DTDeviceKitBase.framework is not available.");
+        return -1;
+    }
+
+    DTDKStartServiceFn startService = (DTDKStartServiceFn)dlsym(RTLD_DEFAULT, "DTDKStartService");
+    if (startService == NULL) {
+        LSSetError(errorMessage, @"DTDKStartService is not available in DTDeviceKitBase.");
+        return -1;
+    }
+
+    int result = LSPrepareDevice(gCurrentDevice, errorMessage);
+    if (result != 0) {
+        return result;
+    }
+
+    AMDServiceConnectionRef connection = NULL;
+    result = startService(gCurrentDevice, @"com.apple.dt.simulatelocation", &connection);
+    AMDeviceStopSession(gCurrentDevice);
+    AMDeviceDisconnect(gCurrentDevice);
+
+    if (result != 0 || connection == NULL) {
+        NSString *error = result == 0
+            ? @"DTDeviceKit returned no service connection"
+            : LSDescribeAMDError(result);
+        LSSetError(errorMessage, [NSString stringWithFormat:@"DTDeviceKit could not start com.apple.dt.simulatelocation: %@", error]);
+        return result == 0 ? -1 : result;
+    }
+
+    *service = connection;
+    return 0;
+}
+
+static int LSSetViaDTDeviceKit(double latitude, double longitude, char **errorMessage) {
+    AMDServiceConnectionRef service = NULL;
+    int result = LSOpenDTDKLocationService(&service, errorMessage);
+    if (result != 0) {
+        return result;
+    }
+
+    DTDKSimulateLocationFn simulate = (DTDKSimulateLocationFn)dlsym(RTLD_DEFAULT, "DTDKSimulateLocation");
+    if (simulate == NULL) {
+        AMDServiceConnectionInvalidate(service);
+        LSSetError(errorMessage, @"DTDKSimulateLocation is not available in DTDeviceKitBase.");
+        return -1;
+    }
+
+    NSError *error = nil;
+    BOOL ok = simulate(service, @(latitude), @(longitude), &error);
+    AMDServiceConnectionInvalidate(service);
+
+    if (!ok) {
+        LSSetError(errorMessage, [NSString stringWithFormat:@"DTDKSimulateLocation failed: %@", error.localizedDescription ?: @"Unknown error"]);
+        return -1;
+    }
+
+    return 0;
+}
+
+static int LSClearViaDTDeviceKit(char **errorMessage) {
+    AMDServiceConnectionRef service = NULL;
+    int result = LSOpenDTDKLocationService(&service, errorMessage);
+    if (result != 0) {
+        return result;
+    }
+
+    DTDKStopSimulatingLocationFn stop = (DTDKStopSimulatingLocationFn)dlsym(RTLD_DEFAULT, "DTDKStopSimulatingLocation");
+    if (stop == NULL) {
+        AMDServiceConnectionInvalidate(service);
+        LSSetError(errorMessage, @"DTDKStopSimulatingLocation is not available in DTDeviceKitBase.");
+        return -1;
+    }
+
+    NSError *error = nil;
+    BOOL ok = stop(service, &error);
+    AMDServiceConnectionInvalidate(service);
+
+    if (!ok) {
+        LSSetError(errorMessage, [NSString stringWithFormat:@"DTDKStopSimulatingLocation failed: %@", error.localizedDescription ?: @"Unknown error"]);
+        return -1;
+    }
+
+    return 0;
+}
+
 static int LSInvokeDVTLocation(BOOL clear, double latitude, double longitude, char **errorMessage) {
     if (!LSLoadDTXConnectionServices()) {
         LSSetError(errorMessage, @"Xcode's DTXConnectionServices.framework is not available.");
@@ -351,6 +449,12 @@ int LSSetSimulatedLocation(double latitude, double longitude, char **errorMessag
     }
 
     NSString *dvtError = LSTakeError(errorMessage) ?: @"DVT location simulation failed.";
+    result = LSSetViaDTDeviceKit(latitude, longitude, errorMessage);
+    if (result == 0) {
+        return 0;
+    }
+
+    NSString *dtDeviceKitError = LSTakeError(errorMessage) ?: @"DTDeviceKit location simulation failed.";
     result = LSSetViaDirectService(latitude, longitude, errorMessage);
     if (result == 0) {
         return 0;
@@ -359,7 +463,7 @@ int LSSetSimulatedLocation(double latitude, double longitude, char **errorMessag
     NSString *fallbackError = LSTakeError(errorMessage) ?: @"Legacy simulatelocation service failed.";
     LSSetError(
         errorMessage,
-        [NSString stringWithFormat:@"DVT path failed: %@\n\nLegacy fallback failed: %@", dvtError, fallbackError]
+        [NSString stringWithFormat:@"DVT path failed: %@\n\nDTDeviceKit path failed: %@\n\nLegacy fallback failed: %@", dvtError, dtDeviceKitError, fallbackError]
     );
     return result;
 }
@@ -371,6 +475,12 @@ int LSClearSimulatedLocation(char **errorMessage) {
     }
 
     NSString *dvtError = LSTakeError(errorMessage) ?: @"DVT location reset failed.";
+    result = LSClearViaDTDeviceKit(errorMessage);
+    if (result == 0) {
+        return 0;
+    }
+
+    NSString *dtDeviceKitError = LSTakeError(errorMessage) ?: @"DTDeviceKit location reset failed.";
     result = LSClearViaDirectService(errorMessage);
     if (result == 0) {
         return 0;
@@ -379,7 +489,7 @@ int LSClearSimulatedLocation(char **errorMessage) {
     NSString *fallbackError = LSTakeError(errorMessage) ?: @"Legacy simulatelocation reset failed.";
     LSSetError(
         errorMessage,
-        [NSString stringWithFormat:@"DVT path failed: %@\n\nLegacy fallback failed: %@", dvtError, fallbackError]
+        [NSString stringWithFormat:@"DVT path failed: %@\n\nDTDeviceKit path failed: %@\n\nLegacy fallback failed: %@", dvtError, dtDeviceKitError, fallbackError]
     );
     return result;
 }
