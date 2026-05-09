@@ -71,16 +71,23 @@ private struct MenuBarView: View {
 
     private func set(_ preset: LocationPreset) {
         run("Menu preset: \(preset.name)") {
-            try await locationService.set(latitude: preset.latitude, longitude: preset.longitude)
+            try await locationService.set(latitude: preset.latitude, longitude: preset.longitude, deviceIdentifier: currentDeviceIdentifier)
             return "Location set to \(preset.name)."
         }
     }
 
     private func reset() {
         run("Menu reset") {
-            try await locationService.clear()
+            try await locationService.clear(deviceIdentifier: currentDeviceIdentifier)
             return "Location reset to real GPS."
         }
+    }
+
+    private var currentDeviceIdentifier: String? {
+        if case .connected(let device) = mobileDevice.state {
+            return device.udid
+        }
+        return nil
     }
 
     private func run(_ label: String, operation: @escaping () async throws -> String) {

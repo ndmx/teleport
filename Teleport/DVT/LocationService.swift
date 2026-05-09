@@ -35,9 +35,13 @@ enum LocationServiceError: LocalizedError {
 }
 
 struct LocationService {
-    func set(latitude: Double, longitude: Double) async throws {
+    private let coreDevice = CoreDeviceService()
+
+    func set(latitude: Double, longitude: Double, deviceIdentifier: String?) async throws {
         guard (-90...90).contains(latitude) else { throw LocationServiceError.invalidLatitude }
         guard (-180...180).contains(longitude) else { throw LocationServiceError.invalidLongitude }
+
+        try await coreDevice.prepareDeveloperDiskImage(for: deviceIdentifier)
 
         try await Task.detached {
             var error: UnsafeMutablePointer<CChar>?
@@ -48,7 +52,9 @@ struct LocationService {
         }.value
     }
 
-    func clear() async throws {
+    func clear(deviceIdentifier: String?) async throws {
+        try await coreDevice.prepareDeveloperDiskImage(for: deviceIdentifier)
+
         try await Task.detached {
             var error: UnsafeMutablePointer<CChar>?
             let result = LSClearSimulatedLocation(&error)

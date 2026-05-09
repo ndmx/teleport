@@ -19,6 +19,7 @@ enum DeviceConnectionState: Equatable {
 final class MobileDeviceService: ObservableObject {
     @Published private(set) var state: DeviceConnectionState = .waiting
     @Published private(set) var log: [String] = []
+    private let coreDevice = CoreDeviceService()
 
     init() {
         Self.activeInstance = self
@@ -37,6 +38,7 @@ final class MobileDeviceService: ObservableObject {
         LSFreeDeviceInfo(pointer)
         state = .connected(device)
         append("Connected to \(device.name).")
+        enrichFromCoreDevice(device)
     }
 
     func append(_ message: String) {
@@ -76,6 +78,7 @@ final class MobileDeviceService: ObservableObject {
             if let device {
                 state = .connected(device)
                 append("Connected to \(device.name).")
+                enrichFromCoreDevice(device)
             } else {
                 refresh()
             }
@@ -111,5 +114,34 @@ final class MobileDeviceService: ObservableObject {
 
     func becomeActiveNotificationTarget() {
         Self.activeInstance = self
+    }
+
+    private func enrichFromCoreDevice(_ device: ConnectedDevice) {
+        Task {
+            do {
+                let details = try await coreDevice.details(for: device.udid)
+                var enriched = device
+                enriched.name = details.name ?? enriched.name
+                if let marketingName = details.marketingName, let productType = details.productType {
+                    enriched.productType = "\(marketingName) (\(productType))"
+                } else {
+                    enriched.productType = details.marketingName ?? details.productType ?? enriched.productType
+                }
+                enriched.productVersion = details.osVersion ?? enriched.productVersion
+                enriched.udid = details.udid ?? enriched.udid
+                enriched.developerModeEnabled = details.developerModeEnabled ?? enriched.developerModeEnabled
+
+                if case .connected(let current) = state, current.udid == device.udid {
+                    state = .connected(enriched)
+                    if details.ddiServicesAvailable == true {
+                        append("CoreDevice ready: Developer Mode and DDI services are available.")
+                    } else {
+                        append("CoreDevice details loaded; DDI services are not available yet.")
+                    }
+                }
+            } catch {
+                append("CoreDevice details failed: \(error.localizedDescription)")
+            }
+        }
     }
 }

@@ -7,6 +7,7 @@ The original Python prototype has been moved to `LegacyPython/` for reference. T
 ## What It Does
 
 - Detects connected USB iPhones through native MobileDevice notifications
+- Uses Xcode CoreDevice to confirm model/iOS/Developer Mode and prepare DDI services
 - Shows device name, model, iOS version, UDID, and Developer Mode status
 - Drops a pin on an interactive map to choose the target location
 - Sets preset locations from the main window or menu bar
@@ -49,6 +50,7 @@ Teleport/
 │   ├── MobileDevice.h
 │   └── MobileDeviceService.swift
 ├── DVT/
+│   ├── CoreDeviceService.swift
 │   └── LocationService.swift
 ├── Views/
 │   ├── ContentView.swift
@@ -81,6 +83,8 @@ This uses private Apple frameworks, the same family of APIs used by Xcode. It is
 ## Troubleshooting
 
 `kAMDInvalidServiceError (0xE8000022)` means the iPhone refused one of the developer services Teleport tried to start. Usually that means the iPhone is locked, has not trusted this Mac, Developer Mode is off, or the phone needs to be restarted after enabling Developer Mode.
+
+Teleport asks Xcode CoreDevice to prepare Developer Disk Image services before setting or clearing location. If service startup still fails, open Xcode once with the phone connected and wait for device preparation to finish.
 
 If this happens:
 

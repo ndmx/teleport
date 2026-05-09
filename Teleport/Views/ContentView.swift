@@ -176,7 +176,7 @@ struct ContentView: View {
         mapCoordinate = CLLocationCoordinate2D(latitude: preset.latitude, longitude: preset.longitude)
         selectedPresetID = preset.id
         perform("Setting \(preset.name)") {
-            try await locationService.set(latitude: preset.latitude, longitude: preset.longitude)
+            try await locationService.set(latitude: preset.latitude, longitude: preset.longitude, deviceIdentifier: currentDeviceIdentifier)
             return "Location set to \(preset.name). Open Maps on the iPhone to verify."
         }
     }
@@ -189,7 +189,7 @@ struct ContentView: View {
         mapCoordinate = CLLocationCoordinate2D(latitude: lat, longitude: lon)
         selectedPresetID = nil
         perform("Setting custom location") {
-            try await locationService.set(latitude: lat, longitude: lon)
+            try await locationService.set(latitude: lat, longitude: lon, deviceIdentifier: currentDeviceIdentifier)
             return String(format: "Location set to %.6f, %.6f.", lat, lon)
         }
     }
@@ -197,7 +197,7 @@ struct ContentView: View {
     private func resetLocation() {
         selectedPresetID = nil
         perform("Resetting location") {
-            try await locationService.clear()
+            try await locationService.clear(deviceIdentifier: currentDeviceIdentifier)
             return "Location reset to real GPS."
         }
     }
@@ -206,6 +206,13 @@ struct ContentView: View {
         selectedPresetID = nil
         latitude = String(format: "%.6f", coordinate.latitude)
         longitude = String(format: "%.6f", coordinate.longitude)
+    }
+
+    private var currentDeviceIdentifier: String? {
+        if case .connected(let device) = mobileDevice.state {
+            return device.udid
+        }
+        return nil
     }
 
     private func perform(_ logPrefix: String, operation: @escaping () async throws -> String) {
