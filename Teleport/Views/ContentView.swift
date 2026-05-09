@@ -1,3 +1,4 @@
+import MapKit
 import SwiftUI
 
 struct ContentView: View {
@@ -5,6 +6,7 @@ struct ContentView: View {
     @State private var latitude = "40.7128"
     @State private var longitude = "-74.0060"
     @State private var selectedPresetID: String?
+    @State private var mapCoordinate = CLLocationCoordinate2D(latitude: 40.7128, longitude: -74.0060)
     @State private var isBusy = false
     @State private var alertMessage: String?
 
@@ -14,6 +16,23 @@ struct ContentView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             deviceStatus
+
+            GroupBox("Map") {
+                VStack(alignment: .leading, spacing: 8) {
+                    MapPinPicker(coordinate: $mapCoordinate) { coordinate in
+                        updateCoordinateFields(coordinate)
+                        mobileDevice.append(String(format: "Dropped pin at %.6f, %.6f.", coordinate.latitude, coordinate.longitude))
+                    }
+                    .frame(minHeight: 280)
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+
+                    Text(String(format: "Selected: %.6f, %.6f", mapCoordinate.latitude, mapCoordinate.longitude))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
+                }
+                .padding(.top, 4)
+            }
 
             GroupBox("Presets") {
                 PresetView(
@@ -80,7 +99,7 @@ struct ContentView: View {
             }
         }
         .padding(20)
-        .frame(minWidth: 640, minHeight: 650)
+        .frame(minWidth: 760, minHeight: 860)
         .alert("Teleport", isPresented: Binding(
             get: { alertMessage != nil },
             set: { if !$0 { alertMessage = nil } }
@@ -154,6 +173,7 @@ struct ContentView: View {
     private func setPreset(_ preset: LocationPreset) {
         latitude = String(preset.latitude)
         longitude = String(preset.longitude)
+        mapCoordinate = CLLocationCoordinate2D(latitude: preset.latitude, longitude: preset.longitude)
         selectedPresetID = preset.id
         perform("Setting \(preset.name)") {
             try await locationService.set(latitude: preset.latitude, longitude: preset.longitude)
@@ -166,6 +186,7 @@ struct ContentView: View {
             alertMessage = "Enter valid numeric latitude and longitude."
             return
         }
+        mapCoordinate = CLLocationCoordinate2D(latitude: lat, longitude: lon)
         selectedPresetID = nil
         perform("Setting custom location") {
             try await locationService.set(latitude: lat, longitude: lon)
@@ -179,6 +200,12 @@ struct ContentView: View {
             try await locationService.clear()
             return "Location reset to real GPS."
         }
+    }
+
+    private func updateCoordinateFields(_ coordinate: CLLocationCoordinate2D) {
+        selectedPresetID = nil
+        latitude = String(format: "%.6f", coordinate.latitude)
+        longitude = String(format: "%.6f", coordinate.longitude)
     }
 
     private func perform(_ logPrefix: String, operation: @escaping () async throws -> String) {

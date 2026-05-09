@@ -50,8 +50,9 @@ final class MobileDeviceService: ObservableObject {
     private func startNotifications() {
         var error: UnsafeMutablePointer<CChar>?
         let result = LSStartDeviceNotifications({ event, devicePointer, _ in
+            let device = devicePointer.map { MobileDeviceService.device(from: $0.pointee) }
             Task { @MainActor in
-                MobileDeviceService.sharedCallback(event: event, devicePointer: devicePointer)
+                MobileDeviceService.sharedCallback(event: event, device: device)
             }
         }, nil, &error)
 
@@ -65,15 +66,14 @@ final class MobileDeviceService: ObservableObject {
 
     private static weak var activeInstance: MobileDeviceService?
 
-    private static func sharedCallback(event: Int32, devicePointer: UnsafePointer<LSDeviceInfo>?) {
-        activeInstance?.handle(event: event, devicePointer: devicePointer)
+    private static func sharedCallback(event: Int32, device: ConnectedDevice?) {
+        activeInstance?.handle(event: event, device: device)
     }
 
-    private func handle(event: Int32, devicePointer: UnsafePointer<LSDeviceInfo>?) {
+    private func handle(event: Int32, device: ConnectedDevice?) {
         switch event {
         case 1:
-            if let devicePointer {
-                let device = Self.device(from: devicePointer.pointee)
+            if let device {
                 state = .connected(device)
                 append("Connected to \(device.name).")
             } else {
@@ -87,7 +87,7 @@ final class MobileDeviceService: ObservableObject {
         }
     }
 
-    private static func device(from info: LSDeviceInfo) -> ConnectedDevice {
+    nonisolated private static func device(from info: LSDeviceInfo) -> ConnectedDevice {
         ConnectedDevice(
             name: string(info.name) ?? "iPhone",
             productType: string(info.productType) ?? "Unknown model",
@@ -97,7 +97,7 @@ final class MobileDeviceService: ObservableObject {
         )
     }
 
-    private static func string(_ pointer: UnsafeMutablePointer<CChar>?) -> String? {
+    nonisolated private static func string(_ pointer: UnsafeMutablePointer<CChar>?) -> String? {
         guard let pointer else { return nil }
         return String(cString: pointer)
     }

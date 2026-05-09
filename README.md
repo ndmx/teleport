@@ -8,6 +8,7 @@ The original Python prototype has been moved to `LegacyPython/` for reference. T
 
 - Detects connected USB iPhones through native MobileDevice notifications
 - Shows device name, model, iOS version, UDID, and Developer Mode status
+- Drops a pin on an interactive map to choose the target location
 - Sets preset locations from the main window or menu bar
 - Sets custom latitude and longitude values
 - Resets the iPhone back to real GPS
@@ -51,6 +52,7 @@ Teleport/
 │   └── LocationService.swift
 ├── Views/
 │   ├── ContentView.swift
+│   ├── MapPinPicker.swift
 │   └── PresetView.swift
 └── Models/
     └── LocationPreset.swift
