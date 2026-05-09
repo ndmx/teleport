@@ -260,9 +260,26 @@ static BOOL LSLoadDTXConnectionServices(void) {
     return handle != NULL && NSClassFromString(@"DTXConnection") != Nil;
 }
 
-static BOOL LSLoadDTDeviceKitBase(void) {
-    NSString *path = @"/Applications/Xcode.app/Contents/SharedFrameworks/DTDeviceKitBase.framework/DTDeviceKitBase";
-    return dlopen([path fileSystemRepresentation], RTLD_NOW | RTLD_GLOBAL) != NULL;
+static NSString *LSXcodeContentsPath(void) {
+    NSString *developerDir = NSProcessInfo.processInfo.environment[@"DEVELOPER_DIR"];
+    if ([developerDir hasSuffix:@"/Contents/Developer"]) {
+        return [developerDir stringByDeletingLastPathComponent];
+    }
+
+    return @"/Applications/Xcode.app/Contents";
+}
+
+static BOOL LSLoadDTDeviceKitBase(char **errorMessage) {
+    NSString *path = [LSXcodeContentsPath() stringByAppendingPathComponent:@"SharedFrameworks/DTDeviceKitBase.framework/DTDeviceKitBase"];
+    void *handle = dlopen([path fileSystemRepresentation], RTLD_NOW | RTLD_GLOBAL);
+    if (handle != NULL) {
+        return YES;
+    }
+
+    const char *error = dlerror();
+    NSString *detail = error != NULL ? [NSString stringWithUTF8String:error] : @"Unknown dlopen error";
+    LSSetError(errorMessage, [NSString stringWithFormat:@"Could not load DTDeviceKitBase.framework at %@: %@", path, detail]);
+    return NO;
 }
 
 typedef int (*DTDKStartServiceFn)(AMDeviceRef device, NSString *serviceIdentifier, AMDServiceConnectionRef *service);
@@ -270,8 +287,7 @@ typedef BOOL (*DTDKSimulateLocationFn)(AMDServiceConnectionRef service, NSNumber
 typedef BOOL (*DTDKStopSimulatingLocationFn)(AMDServiceConnectionRef service, NSError **error);
 
 static int LSOpenDTDKLocationService(AMDServiceConnectionRef *service, char **errorMessage) {
-    if (!LSLoadDTDeviceKitBase()) {
-        LSSetError(errorMessage, @"Xcode's DTDeviceKitBase.framework is not available.");
+    if (!LSLoadDTDeviceKitBase(errorMessage)) {
         return -1;
     }
 

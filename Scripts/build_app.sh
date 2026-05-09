@@ -16,6 +16,13 @@ mkdir -p "$MACOS" "$RESOURCES"
 cp ".build/release/Teleport" "$MACOS/Teleport"
 cp "Resources/AppIcon.icns" "$RESOURCES/AppIcon.icns"
 
+DEVELOPER_DIR="$(/usr/bin/xcode-select -p 2>/dev/null || true)"
+if [[ "$DEVELOPER_DIR" == */Contents/Developer ]]; then
+  XCODE_CONTENTS="${DEVELOPER_DIR%/Developer}"
+  /usr/bin/install_name_tool -add_rpath "$XCODE_CONTENTS" "$MACOS/Teleport"
+  /usr/bin/install_name_tool -add_rpath "$XCODE_CONTENTS/SharedFrameworks" "$MACOS/Teleport"
+fi
+
 cat > "$CONTENTS/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
