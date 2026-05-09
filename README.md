@@ -1,0 +1,77 @@
+# LocationSpoofer
+
+A native macOS SwiftUI app for simulating iPhone GPS locations over USB.
+
+The original Python prototype has been moved to `LegacyPython/` for reference. The active app is now the Swift package in `LocationSpoofer/` with a small Objective-C bridge to Apple's private `MobileDevice.framework`.
+
+## What It Does
+
+- Detects connected USB iPhones through native MobileDevice notifications
+- Shows device name, model, iOS version, UDID, and Developer Mode status
+- Sets preset locations from the main window or menu bar
+- Sets custom latitude and longitude values
+- Resets the iPhone back to real GPS
+- Builds without Python, `pymobiledevice3`, or a terminal runtime dependency
+
+## Requirements
+
+- macOS 13 or newer
+- Xcode installed at `/Applications/Xcode.app`
+- iPhone connected over USB
+- The iPhone must be unlocked and trusted by this Mac
+- Developer Mode must be enabled on the iPhone for location simulation
+
+On iPhone, enable Developer Mode at:
+
+`Settings > Privacy & Security > Developer Mode`
+
+## Build And Run
+
+Run directly from SwiftPM:
+
+```bash
+swift run LocationSpoofer
+```
+
+Build a local `.app` bundle:
+
+```bash
+Scripts/build_app.sh
+open build/LocationSpoofer.app
+```
+
+## Architecture
+
+```text
+LocationSpoofer/
+├── MobileDevice/
+│   ├── MobileDevice.h
+│   └── MobileDeviceService.swift
+├── DVT/
+│   └── LocationService.swift
+├── Views/
+│   ├── ContentView.swift
+│   └── PresetView.swift
+└── Models/
+    └── LocationPreset.swift
+
+PrivateMobileDeviceBridge/
+├── include/MobileDeviceBridge.h
+└── MobileDeviceBridge.m
+```
+
+The Swift app calls into `PrivateMobileDeviceBridge`, which handles private framework calls. Location simulation tries Xcode's DVT path first:
+
+- MobileDevice starts `com.apple.instruments.remoteserver.DVTSecureSocketProxy`
+- Xcode's `DTXConnectionServices.framework` opens the DTX channel
+- The app sends `simulateLocationWithLatitude:longitude:` or `stopLocationSimulation`
+
+If DVT is unavailable, it falls back to the older lockdown developer service:
+
+- `com.apple.dt.simulatelocation`
+- command `0` plus latitude/longitude strings to set
+- command `1` to clear
+
+## Notes
+
+This uses private Apple frameworks, the same family of APIs used by Xcode. It is intended as a local developer tool, not something to ship through the Mac App Store.
