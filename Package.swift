@@ -3,12 +3,12 @@
 import PackageDescription
 
 let package = Package(
-    name: "LocationSpoofer",
+    name: "Teleport",
     platforms: [
         .macOS(.v13)
     ],
     products: [
-        .executable(name: "LocationSpoofer", targets: ["LocationSpoofer"])
+        .executable(name: "Teleport", targets: ["Teleport"])
     ],
     targets: [
         .target(
@@ -24,9 +24,9 @@ let package = Package(
             ]
         ),
         .executableTarget(
-            name: "LocationSpoofer",
+            name: "Teleport",
             dependencies: ["PrivateMobileDeviceBridge"],
-            path: "LocationSpoofer"
+            path: "Teleport"
         )
     ],
     swiftLanguageVersions: [.v5]

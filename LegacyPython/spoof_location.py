@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-iPhone Location Spoofer
+Teleport
 A tool to set custom GPS locations on your iPhone using pymobiledevice3
 """
 
@@ -11,7 +11,7 @@ from pymobiledevice3.services.dvt.dvt_secure_socket_proxy import DvtSecureSocket
 from pymobiledevice3.services.dvt.instruments.location_simulation import LocationSimulation
 
 
-class iPhoneLocationSpoofer:
+class Teleport:
     def __init__(self):
         """Initialize connection to iPhone"""
         try:
@@ -94,7 +94,7 @@ LOCATIONS = {
 
 def main():
     parser = argparse.ArgumentParser(
-        description="🌍 iPhone Location Spoofer - Set custom GPS locations on your iPhone",
+        description="🌍 Teleport - Set custom GPS locations on your iPhone",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
@@ -129,7 +129,7 @@ Examples:
         return
 
     # Initialize spoofer
-    spoofer = iPhoneLocationSpoofer()
+    spoofer = Teleport()
 
     # Reset location
     if args.reset:

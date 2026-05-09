@@ -27,7 +27,7 @@ try:
     except:
         print(f"\n⚠️  Developer Mode: Unknown (may need to be enabled)")
 
-    print(f"\n💡 To use the location spoofer, run:")
+    print(f"\n💡 To use the Teleport, run:")
     print(f"   python3 spoof_location.py --preset nyc")
 
 except Exception as e:

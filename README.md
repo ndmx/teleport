@@ -1,8 +1,8 @@
-# LocationSpoofer
+# Teleport
 
 A native macOS SwiftUI app for simulating iPhone GPS locations over USB.
 
-The original Python prototype has been moved to `LegacyPython/` for reference. The active app is now the Swift package in `LocationSpoofer/` with a small Objective-C bridge to Apple's private `MobileDevice.framework`.
+The original Python prototype has been moved to `LegacyPython/` for reference. The active app is now the Swift package in `Teleport/` with a small Objective-C bridge to Apple's private `MobileDevice.framework`.
 
 ## What It Does
 
@@ -30,20 +30,20 @@ On iPhone, enable Developer Mode at:
 Run directly from SwiftPM:
 
 ```bash
-swift run LocationSpoofer
+swift run Teleport
 ```
 
 Build a local `.app` bundle:
 
 ```bash
 Scripts/build_app.sh
-open build/LocationSpoofer.app
+open build/Teleport.app
 ```
 
 ## Architecture
 
 ```text
-LocationSpoofer/
+Teleport/
 ├── MobileDevice/
 │   ├── MobileDevice.h
 │   └── MobileDeviceService.swift

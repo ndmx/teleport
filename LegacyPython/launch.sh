@@ -1,5 +1,5 @@
 #!/bin/bash
-# Quick launcher for iPhone Location Spoofer GUI
+# Quick launcher for Teleport GUI
 
 cd "$(dirname "$0")"
 python3 spoof_location_gui.py

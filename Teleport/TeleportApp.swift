@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct LocationSpooferApp: App {
+struct TeleportApp: App {
     @StateObject private var mobileDevice = MobileDeviceService()
 
     var body: some Scene {
@@ -11,7 +11,7 @@ struct LocationSpooferApp: App {
         }
         .windowStyle(.titleBar)
 
-        MenuBarExtra("Location Spoofer", systemImage: "location.fill") {
+        MenuBarExtra("Teleport", systemImage: "location.fill") {
             MenuBarView()
                 .environmentObject(mobileDevice)
         }

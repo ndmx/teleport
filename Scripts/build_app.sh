@@ -6,13 +6,13 @@ cd "$ROOT"
 
 swift build -c release
 
-APP_DIR="$ROOT/build/LocationSpoofer.app"
+APP_DIR="$ROOT/build/Teleport.app"
 CONTENTS="$APP_DIR/Contents"
 MACOS="$CONTENTS/MacOS"
 
 rm -rf "$APP_DIR"
 mkdir -p "$MACOS"
-cp ".build/release/LocationSpoofer" "$MACOS/LocationSpoofer"
+cp ".build/release/Teleport" "$MACOS/Teleport"
 
 cat > "$CONTENTS/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -20,11 +20,11 @@ cat > "$CONTENTS/Info.plist" <<'PLIST'
 <plist version="1.0">
 <dict>
   <key>CFBundleExecutable</key>
-  <string>LocationSpoofer</string>
+  <string>Teleport</string>
   <key>CFBundleIdentifier</key>
-  <string>local.LocationSpoofer</string>
+  <string>local.Teleport</string>
   <key>CFBundleName</key>
-  <string>LocationSpoofer</string>
+  <string>Teleport</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-iPhone Location Spoofer Web GUI
+Teleport Web GUI
 A web-based interface to set custom GPS locations on your iPhone
 """
 
@@ -22,7 +22,7 @@ import re
 from urllib.parse import unquote
 import openlocationcode as olc
 
-app = FastAPI(title="iPhone Location Spoofer")
+app = FastAPI(title="Teleport")
 
 # Simple API token auth — set GUI_TOKEN env var, or a random one is printed on startup
 _GUI_TOKEN = os.environ.get("GUI_TOKEN") or secrets.token_urlsafe(16)
@@ -63,7 +63,7 @@ async def home():
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>iPhone Location Spoofer</title>
+    <title>Teleport</title>
     <style>
         * {
             margin: 0;
@@ -318,7 +318,7 @@ async def home():
 <body>
     <div class="container">
         <div class="header">
-            <h1>🌍 iPhone Location Spoofer</h1>
+            <h1>🌍 Teleport</h1>
             <p>Set custom GPS locations on your iPhone</p>
         </div>
 
@@ -1026,7 +1026,7 @@ async def parse_location(input_text: str = None, request: ParseRequest = None):
 
 
 if __name__ == "__main__":
-    print("iPhone Location Spoofer Web GUI")
+    print("Teleport Web GUI")
     print("=" * 50)
     print("Starting server (localhost only)...")
     print("Connect your iPhone via USB")

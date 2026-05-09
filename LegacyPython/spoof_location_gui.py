@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-iPhone Location Spoofer GUI
+Teleport GUI
 A graphical interface to set custom GPS locations on your iPhone
 """
 
@@ -29,10 +29,10 @@ LOCATIONS = {
 }
 
 
-class iPhoneLocationSpooferGUI:
+class TeleportGUI:
     def __init__(self, root):
         self.root = root
-        self.root.title("iPhone Location Spoofer")
+        self.root.title("Teleport")
         self.root.geometry("600x700")
         self.root.resizable(False, False)
 
@@ -57,7 +57,7 @@ class iPhoneLocationSpooferGUI:
 
         title_label = tk.Label(
             header_frame,
-            text="🌍 iPhone Location Spoofer",
+            text="🌍 Teleport",
             font=("SF Pro Display", 24, "bold"),
             bg="#2196F3",
             fg="white"
@@ -339,7 +339,7 @@ class iPhoneLocationSpooferGUI:
 
 def main():
     root = tk.Tk()
-    app = iPhoneLocationSpooferGUI(root)
+    app = TeleportGUI(root)
     root.mainloop()
 
 

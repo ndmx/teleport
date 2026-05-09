@@ -81,7 +81,7 @@ struct ContentView: View {
         }
         .padding(20)
         .frame(minWidth: 640, minHeight: 650)
-        .alert("Location Spoofer", isPresented: Binding(
+        .alert("Teleport", isPresented: Binding(
             get: { alertMessage != nil },
             set: { if !$0 { alertMessage = nil } }
         )) {
