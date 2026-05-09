@@ -18,10 +18,12 @@ enum DeviceConnectionState: Equatable {
 @MainActor
 final class MobileDeviceService: ObservableObject {
     @Published private(set) var state: DeviceConnectionState = .waiting
-    @Published private(set) var log: [String] = []
+    @Published private(set) var log: [String]
     private let coreDevice = CoreDeviceService()
+    private let logStore = AppLogStore.shared
 
     init() {
+        log = logStore.recentLines(limit: 80)
         Self.activeInstance = self
         startNotifications()
     }
@@ -43,7 +45,9 @@ final class MobileDeviceService: ObservableObject {
 
     func append(_ message: String) {
         let timestamp = DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium)
-        log.append("[\(timestamp)] \(message)")
+        let line = "[\(timestamp)] \(message)"
+        log.append(line)
+        logStore.append(line)
         if log.count > 80 {
             log.removeFirst(log.count - 80)
         }
